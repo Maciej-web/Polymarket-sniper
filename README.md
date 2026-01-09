@@ -10,6 +10,25 @@ This bot waits for the literal last second before a market settles and detects a
 - **Target**: 15-minute Bitcoin/Ethereum markets
 - **Profit**: Pick up free money in the final second
 
+## ⚡ Quick Start (3 Schritte)
+
+```bash
+# 1. Dependencies installieren
+pip install -r requirements.txt
+
+# 2. Konfiguration erstellen
+cp .env.example .env
+# → .env mit deinen API Keys bearbeiten
+
+# 3. Bot starten (DRY_RUN mode - sicher!)
+python approve.py        # Einmalig: USDC freigeben
+python auto_sniper.py    # Vollautomatischer Bot
+```
+
+**Das war's!** Der Bot scannt jetzt automatisch nach Markets und simuliert Trades. Für echtes Trading: Setze `DRY_RUN=False` in der `.env` Datei.
+
+---
+
 ## ⚠️ Disclaimer
 
 **This bot trades real money on Polymarket.**
@@ -90,114 +109,138 @@ TRADE_SIZE=1       # Start with 1 share for testing
 
 ## 🚀 Usage
 
-### Step 1: Approve USDC Spending (One-time setup)
+Es gibt **zwei Methoden** den Bot zu nutzen:
 
-Before the bot can trade, you must authorize the Polymarket exchange to spend your USDC:
+### ⚡ Methode 1: VOLLAUTOMATISCH (Empfohlen!)
+
+**Nur eine Datei starten - alles läuft automatisch!**
+
+Der Bot scannt automatisch nach Markets und führt Trades automatisch aus. Perfekt zum "Set and Forget"!
+
+#### Step 1: Approve USDC (Einmalig)
 
 ```bash
 python approve.py
 ```
 
-You only need to run this once. If successful, you'll see:
+#### Step 2: Starte den Auto-Bot
 
+```bash
+python auto_sniper.py
 ```
-✅ SUCCESS!
-🎯 Your wallet is now approved to trade on Polymarket
+
+**Das war's!** Der Bot macht jetzt automatisch:
+- ✅ Scannt alle 60 Sekunden nach neuen Markets
+- ✅ Startet automatisch Sniper für jeden gefundenen Market
+- ✅ Überwacht mehrere Markets gleichzeitig
+- ✅ Führt Trades in der letzten Sekunde aus
+- ✅ Sucht danach automatisch nach neuen Markets
+
+**Ausgabe:**
+```
+🤖 VOLLAUTOMATISCHER POLYMARKET SNIPER
+💰 Modus: DRY RUN (Keine echten Trades)
+📊 Zielpreis: $0.99
+📦 Trade Größe: 1 Shares
+
+🔍 Scan #1 - 10:05:30 ET
+   ✅ 2 neue Market(s) gefunden
+   🎯 Sniper gestartet für: Bitcoin Up or Down 10:15-10:30
+
+🎯 SNIPER GESTARTET
+📊 Market: Bitcoin Up or Down 10:15-10:30
+⏰ Endet: 10:30:00 ET
+⏳  89.5s | YES: $0.9850 | NO: $0.0250 | Win: YES
+
+🎯 SNIPE CHANCE!
+   Seite: YES
+   Preis: $0.9850
+💰 DRY RUN - WÜRDE KAUFEN:
+   Erwarteter Gewinn: $0.15
+✅ Trade ausgeführt!
 ```
 
-### Step 2: Find Active Markets
+#### Live Trading aktivieren:
 
-Run the scanner to find currently active 15-minute markets:
+Bearbeite `.env`:
+```env
+DRY_RUN=False   # Aktiviert echte Trades
+TRADE_SIZE=1    # Start mit 1$ Test
+```
+
+---
+
+### 📋 Methode 2: Manuell (Für mehr Kontrolle)
+
+Falls du Markets manuell auswählen möchtest:
+
+#### Step 1: Approve USDC Spending (One-time setup)
+
+```bash
+python approve.py
+```
+
+#### Step 2: Find Active Markets
 
 ```bash
 python scanner.py
 ```
 
-This will output something like:
+#### Step 3: Configure the Sniper
 
-```
-🎯 ACTIVE MARKET FOUND
-📊 Question: Bitcoin Up or Down 10:00-10:15
-⏰ Ends At: 10:15:00 ET
-⏳ Time Remaining: 5.2 minutes
+Kopiere die Werte von `scanner.py` in `sniper.py`:
 
-📋 COPY THIS TO sniper.py:
-----------------------------------------------------------------------
+```python
 CONDITION_ID = '0x1234567890abcdef...'
 YES_TOKEN_ID = '0xabcdef1234567890...'
 NO_TOKEN_ID = '0x9876543210fedcba...'
 END_TIME = '2024-01-15T10:15:00-05:00'
-----------------------------------------------------------------------
 ```
 
-### Step 3: Configure the Sniper
-
-Open `sniper.py` and paste the values from Step 2 into the configuration section:
-
-```python
-# CONFIGURATION - UPDATE THESE VALUES FROM scanner.py OUTPUT
-CONDITION_ID = '0x1234567890abcdef...'  # Paste here
-YES_TOKEN_ID = '0xabcdef1234567890...'  # Paste here
-NO_TOKEN_ID = '0x9876543210fedcba...'   # Paste here
-END_TIME = '2024-01-15T10:15:00-05:00'  # Paste here
-```
-
-### Step 4: Test in Dry-Run Mode
-
-**ALWAYS test first with DRY_RUN enabled:**
+#### Step 4: Run Sniper
 
 ```bash
 python sniper.py
 ```
 
-The bot will simulate trades without actually executing them. You should see:
-
-```
-🎯 SNIPER ACTIVATED
-   Mode: DRY RUN
-⏳ 45.2s | YES: $0.9850 | NO: $0.0250 | Winning: YES
-
-🎯 DRY RUN - WOULD EXECUTE TRADE
-   Side: YES
-   Price: $0.9850
-   Expected Profit: $0.15
-```
-
-### Step 5: Run with $1 Test Trade
-
-Once dry-run looks good, test with real money but only $1:
-
-1. Edit `.env`: Set `DRY_RUN=False` and `TRADE_SIZE=1`
-2. Run: `python sniper.py`
-
-This limits your risk to exactly **$1.00** while testing real execution and latency.
-
-### Step 6: Scale Up (Optional)
-
-Once you're confident:
-
-1. Adjust `TRADE_SIZE` in `.env` to your desired size
-2. Adjust `TARGET_PRICE` in `sniper.py` if needed (default: $0.99)
-3. Run the bot before each market expiration
-
 ## 📊 How It Works
 
 ### Architecture
 
+**Vollautomatischer Modus (`auto_sniper.py`):**
+```
+┌──────────────────┐
+│  auto_sniper.py  │ ← Eine Datei macht alles!
+└──────────────────┘
+        ↓
+   [Scan Loop alle 60s]
+        ↓
+   Find 15-min markets
+        ↓
+   Start Sniper(s) parallel
+        ↓
+   WebSocket ← Live order book
+        ↓
+   Wait until final second
+        ↓
+   Execute Fill-or-Kill order
+        ↓
+   Return to scan loop
+```
+
+**Manueller Modus:**
 ```
 ┌─────────────┐
-│ scanner.py  │ → Find active 15-minute markets
+│ scanner.py  │ → Find markets (manual)
 └─────────────┘
        ↓
 ┌─────────────┐
-│ sniper.py   │ → Monitor market in real-time
+│ sniper.py   │ → Monitor one market
 └─────────────┘
        ↓
-   WebSocket ← Stream live order book data
+   WebSocket ← Stream live data
        ↓
-   Wait until final second
-       ↓
-   Execute Fill-or-Kill order
+   Execute trade
 ```
 
 ### The Timing Window
@@ -289,14 +332,23 @@ This minimizes risk while maximizing the probability of a profitable trade.
 
 ```
 Polymarket-sniper/
-├── README.md           # This file
+├── README.md           # Diese Datei
 ├── requirements.txt    # Python dependencies
-├── .env.example        # Environment template
+├── .env.example        # Konfiguration Template
 ├── .gitignore         # Git ignore rules
-├── approve.py         # USDC allowance approval (run once)
-├── scanner.py         # Find active markets
-└── sniper.py          # Main trading bot
+│
+├── approve.py         # USDC Freigabe (einmalig ausführen)
+│
+├── auto_sniper.py     # ⚡ VOLLAUTOMATISCH - Empfohlen!
+│                      # Scannt & tradet automatisch
+│
+├── scanner.py         # 📋 Manuell: Market Scanner
+└── sniper.py          # 📋 Manuell: Single Market Sniper
 ```
+
+**Welche Datei nutzen?**
+- ✅ **Neu hier?** → Nutze `auto_sniper.py` (vollautomatisch)
+- 🎯 **Mehr Kontrolle?** → Nutze `scanner.py` + `sniper.py` (manuell)
 
 ## 🤝 Contributing
 
